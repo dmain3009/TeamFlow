@@ -2,10 +2,9 @@
 
 Веб-приложение для оценки эффективности проектных команд на основе Scrum-практик: управление проектами, командами, задачами и аналитический дашборд Agile-метрик.
 
-**Статус:** подготовка завершена, реализация MVP в процессе.  
-**PRD:** [docs/PRD.md](docs/PRD.md)  
-**Backlog:** [docs/BACKLOG.md](docs/BACKLOG.md)  
-**Этапы разработки:** [docs/DEVELOPMENT_STAGES.md](docs/DEVELOPMENT_STAGES.md)
+**Статус:** этап 1 не начат.  
+**План разработки:** [docs/BACKLOG.md](docs/BACKLOG.md) — единственный документ по этапам  
+**Спецификация:** [docs/PRD.md](docs/PRD.md)
 
 ---
 
@@ -124,8 +123,9 @@ TeamFlow/
 │   ├── package.json
 │   └── vite.config.ts
 ├── docs/
-│   ├── PRD.md
-│   └── BACKLOG.md
+│   ├── BACKLOG.md       # план разработки (этапы, прогресс, журнал)
+│   └── PRD.md           # техническая спецификация
+├── .cursor/rules/       # протокол для AI-агента
 └── README.md
 ```
 

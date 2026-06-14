@@ -21,7 +21,7 @@ def paginate(query, page: int, page_size: int):
     return items, total, pages
 
 
-@router.get("", response_model=PaginatedResponse)
+@router.get("", response_model=PaginatedResponse[UserResponse])
 def list_users(
     db: Annotated[Session, Depends(get_db)],
     _: Annotated[User, Depends(require_roles(UserRole.admin))],
@@ -30,7 +30,7 @@ def list_users(
 ):
     query = db.query(User).order_by(User.id)
     items, total, pages = paginate(query, page, page_size)
-    return PaginatedResponse(
+    return PaginatedResponse[UserResponse](
         items=[UserResponse.model_validate(u) for u in items],
         total=total,
         page=page,

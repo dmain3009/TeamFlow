@@ -389,6 +389,8 @@ stateDiagram-v2
 
 **FR-WF-002.** Каждый переход записывается в `TaskStatusHistory` с указанием `changed_by` и `changed_at`.
 
+**FR-WF-002a.** При создании задачи создаётся начальная запись `TaskStatusHistory` с `from_status = null` и `to_status` = начальный статус (`backlog` или `todo`).
+
 **FR-WF-003.** При переходе в `done` автоматически устанавливается `completed_at = now()`.
 
 **FR-WF-004.** Переход из `done` в любой другой статус запрещён в MVP.
@@ -784,9 +786,11 @@ defect_density = COUNT(defects WHERE created_at IN period) /
 #### 7.3.5 Tasks (`/tasks`)
 
 - **Kanban view** (default): колонки по статусам, drag-and-drop **не** в MVP (кнопки смены статуса)
-- **Table view:** toggle, сортировка по priority, status, assignee
+- **Table view:** toggle — **не** в MVP (только Kanban)
 - **Filters:** project, team, sprint, assignee, status
-- **Create/Edit:** modal или sidebar form
+- **Create/Edit:** modal form
+
+> **Дефекты:** отдельной страницы `/defects` в MVP нет. CRUD дефектов — только через API (Swagger) и seed.
 
 #### 7.3.6 Sprints (`/sprints`)
 
@@ -1128,7 +1132,7 @@ sequenceDiagram
 
 | Method | Path | Role | Description |
 |--------|------|------|-------------|
-| GET | /health | Public | Health check |
+| GET | /api/health | Public | Health check |
 
 **Итого:** 35 endpoints
 
@@ -1207,6 +1211,27 @@ sequenceDiagram
 6. **Login as marina@teamflow.local** → Export CSV
 7. **Verify:** CSV содержит все метрики
 
+### 11.7 Фиксированные ID после seed
+
+Скрипт `seed.py` **обязан** создавать сущности с предсказуемыми id (явная вставка или фиксированный порядок) для тестов и демо:
+
+| id | Тип | Имя / описание |
+|----|-----|----------------|
+| 1 | Project | TeamFlow Platform |
+| 2 | Project | Mobile App |
+| 1 | Team | Backend Team (project 1, wip=5) |
+| 2 | Team | Frontend Team (project 1, wip=4) |
+| 3 | Team | iOS Team (project 2, wip=3) |
+| 1 | Sprint | Sprint 10 (TeamFlow Platform, completed) |
+| 2 | Sprint | Sprint 11 (TeamFlow Platform, completed) |
+| 3 | Sprint | Sprint 12 (TeamFlow Platform, **active**) |
+| 4 | Sprint | Sprint 3 (Mobile App, completed) |
+| 5 | Sprint | Sprint 4 (Mobile App, active) |
+
+**Проверка метрик:** `GET /api/metrics/dashboard?project_id=1&sprint_id=3` → Velocity = 34 SP, Backlog Health ≈ 70%, WIP Backend Team = 4/5.
+
+**Admin:** не обязан быть в `ProjectMember` — доступ глобальный (FR-RBAC-001).
+
 ---
 
 ## 12. Критерии приёмки
@@ -1268,10 +1293,11 @@ Feature: Task Status Workflow
 Feature: Dashboard Metrics
   Scenario: Filter metrics by project and sprint
     Given I am authenticated as manager
-    When I GET /api/metrics/dashboard?project_id=1&sprint_id=5
+    And seed data is loaded with Sprint 12 as sprint id 3
+    When I GET /api/metrics/dashboard?project_id=1&sprint_id=3
     Then response status is 200
-    And response.velocity.current equals sum of done story points in sprint 5
-    And response.filters.sprint_id is 5
+    And response.velocity.current equals 34
+    And response.filters.sprint_id is 3
 ```
 
 #### AC-006: Экспорт CSV
