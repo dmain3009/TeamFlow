@@ -2,7 +2,7 @@
 
 Веб-приложение для оценки эффективности проектных команд на основе Scrum-практик: управление проектами, командами, задачами и аналитический дашборд Agile-метрик.
 
-**Статус:** MVP (этапы 1–6 реализованы, этап 7 — финализация).  
+**Статус:** MVP (этапы 1–7; остаётся ручная проверка demo §11.6 в браузере).  
 **План разработки:** [docs/BACKLOG.md](docs/BACKLOG.md)  
 **Спецификация:** [docs/PRD.md](docs/PRD.md)
 
@@ -115,15 +115,16 @@ dev.cmd frontend
 
 ## Demo Scenario (PRD §11.6)
 
-1. Login **admin@teamflow.local** → Dashboard всех проектов  
+1. Login **admin@teamflow.local** → Dashboard  
 2. Фильтр: Project = **TeamFlow Platform**, Sprint = **Спринт 3**  
-3. Проверка: Velocity = **34 SP**, Backlog Health ≈ **85%**  
+3. Проверка: Velocity = **34 SP**, Backlog Health ≈ **78%**, WIP Backend = **4/5**  
 4. Login **dmitry@teamflow.local** → Tasks (свои задачи)  
 5. Смена статуса Todo → In Progress на своей задаче  
 6. Login **marina@teamflow.local** → Export CSV на Dashboard  
 7. Login **dmitry@teamflow.local** → кнопки Export нет  
 
-Фиксированные id после seed: project **1**, sprint **3** (Спринт 3, active), team **1** (Backend Team).
+Фиксированные id после seed: project **1**, sprint **3** (Спринт 3, active), team **1** (Backend Team).  
+На дашборде «все спринты»: velocity/CFD по хронологии `start_date`; активный спринт помечен **★** на оси X.
 
 ---
 
@@ -146,7 +147,7 @@ venv\Scripts\python.exe -m pytest tests/ --cov=app.auth --cov=app.metrics --cov-
 test.cmd verify
 ```
 
-Ожидаемый результат: **11 passed**, coverage auth + metrics ≥ 80%.
+Ожидаемый результат: **33 passed** (pytest); `test.cmd verify` — API demo при запущенном backend.
 
 ---
 
@@ -157,8 +158,8 @@ cd backend
 venv\Scripts\python.exe seed.py
 ```
 
-Создаёт: 8 пользователей, 2 проекта, 3 команды, 5 спринтов, 37 задач, 7 дефектов.  
-Спринт 3 (id=3): active, 27 задач, 8 done, **34 SP**. На дашборде — график «Скорость команды» по 7 спринтам (план vs факт).
+Создаёт: 8 пользователей, 2 проекта, 3 команды, 9 спринтов, **65 задач**, 9 дефектов.  
+Спринт 3 (id=3): active, 27 задач, **34 SP** done; дашборд — Task Overview, Velocity, Throughput/Cycle time, CFD, WIP.
 
 ---
 
@@ -180,6 +181,7 @@ venv\Scripts\python.exe seed.py
 
 ```
 TeamFlow/
+├── assets/            # иконки приложения (shortcut / брендинг)
 ├── start.cmd          # build + server + browser (один клик)
 ├── setup.cmd          # venv + deps + seed; setup.cmd shortcut — ярлык
 ├── dev.cmd            # dev.cmd backend | frontend

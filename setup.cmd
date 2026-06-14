@@ -56,10 +56,12 @@ powershell -NoProfile -Command ^
   "$desktop=[Environment]::GetFolderPath('Desktop');" ^
   "if (-not $desktop -or -not (Test-Path -LiteralPath $desktop)) { $desktop=$root };" ^
   "$link=Join-Path $desktop 'TeamFlow.lnk';" ^
+  "$icon=Join-Path $root 'assets\teamflow-icon.ico';" ^
   "$s=(New-Object -ComObject WScript.Shell).CreateShortcut($link);" ^
   "$s.TargetPath=$target;" ^
   "$s.WorkingDirectory=$root;" ^
   "$s.Description='TeamFlow — запуск приложения';" ^
+  "if (Test-Path -LiteralPath $icon) { $s.IconLocation=$icon };" ^
   "$s.Save();" ^
   "Write-Output $link"
 
