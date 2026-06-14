@@ -3,8 +3,28 @@ from datetime import date, datetime, time, timedelta
 from sqlalchemy.orm import Session, joinedload
 
 from app.metrics.filters import MetricsContext
-from app.models.models import Defect, Task, TaskStatusHistory, Team
+from app.models.models import Defect, Sprint, Task, TaskStatusHistory, Team
 from app.schemas.enums import TaskStatus
+
+HISTORY_SPRINT_LIMIT = 7
+
+
+def sprints_for_charts(db: Session, ctx: MetricsContext) -> list[Sprint]:
+    """Sprint scope for trend charts: selected sprint, or sprints overlapping the period."""
+    if ctx.sprint is not None:
+        return [ctx.sprint]
+
+    overlapping = (
+        db.query(Sprint)
+        .filter(Sprint.project_id == ctx.project_id)
+        .filter(Sprint.end_date >= ctx.period_start)
+        .filter(Sprint.start_date <= ctx.period_end)
+        .order_by(Sprint.start_date.asc(), Sprint.id.asc())
+        .all()
+    )
+    if len(overlapping) > HISTORY_SPRINT_LIMIT:
+        overlapping = overlapping[-HISTORY_SPRINT_LIMIT:]
+    return overlapping
 
 
 def tasks_query(db: Session, ctx: MetricsContext):
@@ -42,12 +62,14 @@ def defects_query(db: Session, ctx: MetricsContext):
     return query
 
 
-def task_status_at(task: Task, end_of_day: datetime, history: list[TaskStatusHistory]) -> TaskStatus:
+def task_status_at(task: Task, end_of_day: datetime, history: list[TaskStatusHistory]) -> TaskStatus | None:
+    if end_of_day < task.created_at:
+        return None
     relevant = [entry for entry in history if entry.changed_at <= end_of_day]
     if relevant:
         latest = max(relevant, key=lambda entry: (entry.changed_at, entry.id))
         return latest.to_status
-    return task.status
+    return TaskStatus.backlog
 
 
 def iter_period_dates(ctx: MetricsContext) -> list[date]:

@@ -58,8 +58,17 @@ def resolve_metrics_context(
         period_end = sprint.end_date
     else:
         today = date.today()
-        period_end = to_date or today
-        period_start = from_date or (period_end - timedelta(days=30))
+        if from_date is None and to_date is None:
+            project_sprints = db.query(Sprint).filter(Sprint.project_id == project_id).all()
+            if project_sprints:
+                period_start = min(s.start_date for s in project_sprints)
+                period_end = max(today, max(s.end_date for s in project_sprints))
+            else:
+                period_end = today
+                period_start = period_end - timedelta(days=30)
+        else:
+            period_end = to_date or today
+            period_start = from_date or (period_end - timedelta(days=30))
         if period_start > period_end:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

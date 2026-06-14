@@ -55,22 +55,44 @@ setup.cmd
 
 Создаёт venv, ставит зависимости backend и frontend, `.env`, seed-данные.
 
-### 3. Запуск (два терминала)
+### 3. Запуск
+
+#### Одним кликом (рекомендуется)
+
+```cmd
+setup.cmd shortcut
+```
+
+Создаёт ярлык **TeamFlow** на рабочем столе (или в корне проекта, если Desktop недоступен).  
+Двойной клик по ярлыку:
+
+1. Собирает frontend (`frontend/dist`)
+2. Запускает backend на http://127.0.0.1:8000 (UI + API с одного порта)
+3. Открывает приложение в браузере по умолчанию
+
+Или вручную:
+
+```cmd
+start.cmd
+```
+
+#### Режим разработки (два терминала)
 
 Из корня `TeamFlow`:
 
 ```cmd
-dev-backend.cmd
+dev.cmd backend
 ```
 
 ```cmd
-dev-frontend.cmd
+dev.cmd frontend
 ```
 
 - API: http://localhost:8000  
 - Swagger UI: http://localhost:8000/docs  
 - Health: http://localhost:8000/api/health → `{"status":"ok"}`  
-- UI: http://localhost:5173 (Vite proxy `/api` → backend :8000)
+- UI (dev): http://localhost:5173 (Vite proxy `/api` → backend :8000)
+- UI (prod / `start.cmd`): http://localhost:8000
 
 ---
 
@@ -94,14 +116,14 @@ dev-frontend.cmd
 ## Demo Scenario (PRD §11.6)
 
 1. Login **admin@teamflow.local** → Dashboard всех проектов  
-2. Фильтр: Project = **TeamFlow Platform**, Sprint = **Sprint 12**  
+2. Фильтр: Project = **TeamFlow Platform**, Sprint = **Спринт 3**  
 3. Проверка: Velocity = **34 SP**, Backlog Health ≈ **85%**  
 4. Login **dmitry@teamflow.local** → Tasks (свои задачи)  
 5. Смена статуса Todo → In Progress на своей задаче  
 6. Login **marina@teamflow.local** → Export CSV на Dashboard  
 7. Login **dmitry@teamflow.local** → кнопки Export нет  
 
-Фиксированные id после seed: project **1**, sprint **3** (Sprint 12), team **1** (Backend Team).
+Фиксированные id после seed: project **1**, sprint **3** (Спринт 3, active), team **1** (Backend Team).
 
 ---
 
@@ -118,6 +140,12 @@ cd backend
 venv\Scripts\python.exe -m pytest tests/ --cov=app.auth --cov=app.metrics --cov-report=term-missing
 ```
 
+Проверка demo-сценария (API, backend должен быть запущен):
+
+```cmd
+test.cmd verify
+```
+
 Ожидаемый результат: **11 passed**, coverage auth + metrics ≥ 80%.
 
 ---
@@ -130,7 +158,7 @@ venv\Scripts\python.exe seed.py
 ```
 
 Создаёт: 8 пользователей, 2 проекта, 3 команды, 5 спринтов, 37 задач, 7 дефектов.  
-Sprint 12 (id=3): active, 27 задач, 8 done, **34 SP**.
+Спринт 3 (id=3): active, 27 задач, 8 done, **34 SP**. На дашборде — график «Скорость команды» по 7 спринтам (план vs факт).
 
 ---
 
@@ -152,10 +180,11 @@ Sprint 12 (id=3): active, 27 задач, 8 done, **34 SP**.
 
 ```
 TeamFlow/
-├── dev-backend.cmd    # uvicorn :8000 (без Activate.ps1)
-├── dev-frontend.cmd   # npm run dev
-├── setup.cmd          # venv + deps + seed
-├── test.cmd           # pytest
+├── start.cmd          # build + server + browser (один клик)
+├── setup.cmd          # venv + deps + seed; setup.cmd shortcut — ярлык
+├── dev.cmd            # dev.cmd backend | frontend
+├── test.cmd           # pytest; test.cmd verify — demo API
+├── _env.cmd           # Node.js PATH (внутренний)
 ├── backend/
 │   ├── app/           # FastAPI: models, routers, metrics, services
 │   ├── tests/         # pytest

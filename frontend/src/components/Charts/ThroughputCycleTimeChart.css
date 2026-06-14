@@ -1,0 +1,19 @@
+.throughput-cycle-chart {
+  width: 100%;
+}
+
+.throughput-cycle-chart .recharts-legend-item-text {
+  color: var(--text) !important;
+  font-size: 0.8rem;
+}
+
+.throughput-cycle-chart .recharts-legend-wrapper {
+  padding-top: 0.5rem;
+}
+
+.throughput-cycle-chart .recharts-default-legend {
+  display: flex !important;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.25rem 1rem;
+}

@@ -1,6 +1,6 @@
 # PRD: TeamFlow
 
-**Версия:** 1.0  
+**Версия:** 1.1  
 **Дата:** 14.06.2026  
 **Статус:** Утверждён для реализации MVP  
 **Методология:** Scrum  
@@ -50,7 +50,7 @@ TeamFlow предоставляет:
 
 - **Единую систему управления** — проекты, команды, спринты, задачи, назначения исполнителей;
 - **Стандартизированный workflow** — фиксированные статусы задач с историей переходов;
-- **Аналитический дашборд** — 7 ключевых метрик с фильтрами по проекту, команде и периоду/спринту;
+- **Аналитический дашборд** — обзор задач (операционные KPI и графики) и 7 Agile-метрик с фильтрами по проекту, команде и периоду/спринту;
 - **Экспорт данных** — CSV и JSON для отчётности;
 - **Ролевую модель доступа** — Admin, Manager, Member.
 
@@ -113,7 +113,7 @@ TeamFlow предоставляет:
 MVP считается успешным, если:
 
 1. Все три роли могут выполнять описанные в RBAC действия
-2. Дашборд корректно отображает все 7 метрик на seed-данных
+2. Дашборд корректно отображает обзор задач и все 7 Agile-метрик на seed-данных
 3. Экспорт CSV/JSON содержит те же данные, что и дашборд
 4. README позволяет запустить приложение с нуля за ≤ 15 минут
 
@@ -522,31 +522,78 @@ stateDiagram-v2
 |----|------------|
 | FR-080 | GET /api/metrics/dashboard возвращает все метрики для заданных фильтров |
 | FR-081 | Фильтры: project_id, team_id (optional), sprint_id (optional), from/to (optional, ISO date) |
-| FR-082 | При указании sprint_id фильтр from/to игнорируется; используются даты спринта |
-| FR-083 | Без sprint_id используется диапазон from/to; default: последние 30 дней |
+| FR-082 | При указании sprint_id фильтр from/to игнорируется; используются даты спринта; trend-графики (velocity, throughput/cycle time) показывают только выбранный спринт |
+| FR-083 | Без sprint_id используется диапазон from/to; default: все спринты проекта |
 | FR-084 | Метрики рассчитываются на backend; frontend только визуализирует |
 | FR-085 | Member получает метрики только по доступным проектам/командам |
+| FR-086 | Блок `task_overview` — операционный снимок задач (см. ниже); дополняет Agile-метрики, не заменяет их |
 
 #### Определения метрик
 
+##### Task Overview (Обзор задач)
+
+**Назначение:** операционный снимок задач в духе project task dashboard (Asana-style), адаптированный под Scrum-домен TeamFlow. Дополняет Agile-метрики, не дублирует velocity/CFD.
+
+**Область:** задачи в рамках фильтров project/team/sprint (текущее состояние для summary и breakdown; тренд завершения — по `completed_at` в периоде). Без `sprint_id` — **все задачи проекта** (снимок на «сейчас»), не сумма по спринтам; KPI «Завершено 32» = задачи в `done` во всём проекте.
+
+**Summary KPI:**
+```
+completed = COUNT(tasks WHERE status = 'done')
+incomplete = total - completed
+blocked = COUNT(tasks WHERE status = 'blocked')
+total = COUNT(tasks in scope)
+```
+
+**Incomplete by team:** bar chart — незавершённые задачи по `team.name` (аналог «Incomplete by section» в Asana; в TeamFlow секции = команды).
+
+**By status:** donut chart — распределение всех задач по статусам workflow.
+
+**Open by assignee:** bar chart — активные задачи (`todo`, `in_progress`, `in_review`, `blocked`) по исполнителю; без assignee → «Не назначен».
+
+**Completion trend:** line chart — число задач, завершённых (`done`) по неделям в периоде фильтра.
+
+> **Не включено (out of scope):** просроченные задачи (`due_date` отсутствует в модели), настраиваемые виджеты «+ Add Chart», секции проекта вместо команд.
+
 ##### Velocity (Скорость команды)
 
-**Определение:** Сумма story points задач, переведённых в Done за спринт.
+**Определение:** Сравнение плановых (committed) и фактических (completed) story points по спринтам.
 
-**Формула:**
+**Committed (planned):** сумма SP задач, назначенных на спринт (все статусы кроме `backlog`).
+
+**Completed (actual):** сумма SP задач в `done`, завершённых в окне спринта.
+
+**Carry Over:** `planned − actual` — положительное = недовыполнение (перенос в следующий спринт), отрицательное = перевыполнение.
+
+**Avg Velocity:** кумулятивное среднее `actual` по спринтам слева направо (для линии тренда).
+
+**Completed %:** `(actual / planned) × 100` при `planned > 0`, иначе `null`.
+
+**Формулы:**
 ```
-velocity = SUM(task.story_points)
+planned = SUM(task.story_points)
+  WHERE task.sprint_id = sprint.id AND task.status != 'backlog'
+    AND task.team_id IN (filtered_teams)
+
+actual = SUM(task.story_points)
   WHERE task.status = 'done'
     AND task.completed_at BETWEEN sprint.start_date AND sprint.end_date
     AND task.team_id IN (filtered_teams)
+
+carry_over = planned - actual
+completed_pct = (actual / planned) * 100  (if planned > 0)
+avg_velocity = AVG(actual) over sprints [1..N] in chart order
 ```
 
-**Единица:** story points  
-**Визуализация:** Bar chart — velocity по последним N спринтам (default N=6)
+**Единица:** story points (ось слева); completed % — ось справа (0–140%)  
+**Визуализация:** ComposedChart (Recharts) — grouped bars (Committed, Completed, Carry Over) + линии Planned, Avg Velocity, Completed %; без `sprint_id` — до N=7 спринтов, пересекающих период фильтра; с `sprint_id` — только выбранный спринт. `actual` считается по задачам, назначенным на спринт (`task.sprint_id`) и завершённым в его окне.
+
+**Порядок на оси X:** `start_date ASC` (хронология), **не** `sprint.id`. В seed id=3 («Спринт 3») — активный спринт с самой поздней датой начала; на графике «все спринты» он **последний** с меткой ★. Подпись тика: `{sprint_name} + дата начала (MM-DD)`; в API history — поля `start_date`, `is_active`.
+
+**KPI Velocity (card):** `current` = actual активного спринта проекта (без фильтра sprint_id), не среднее по графику.
 
 ##### Backlog Health (Здоровье backlog)
 
-**Определение:** Доля задач в backlog/todo, готовых к взятию в работу.
+**Определение:** Доля задач в backlog/todo, готовых к взятию в работу, в рамках тех же фильтров project/team/sprint, что и остальные метрики.
 
 **Критерий «готовности»:** задача имеет assignee AND story_points AND sprint_id.
 
@@ -562,7 +609,9 @@ ready_tasks = COUNT(tasks WHERE status IN ('backlog', 'todo')
 total_backlog_tasks = COUNT(tasks WHERE status IN ('backlog', 'todo'))
 ```
 
-**Единица:** процент (0–100)  
+Если `total_backlog_tasks = 0`, `percentage = null` (на UI — «—», не 0%).
+
+**Единица:** процент (0–100) или null  
 **Визуализация:** KPI card + progress bar
 
 ##### Throughput (Пропускная способность)
@@ -604,7 +653,9 @@ first_in_progress_at = MIN(task_status_history.changed_at)
 2. Для каждого статуса S:
 3. `count(D, S) = COUNT(tasks)` где последний переход до конца дня D имеет to_status = S или задача в S на конец дня
 
-**Визуализация:** Stacked area chart (Recharts AreaChart)
+**Визуализация:** Stacked area chart (Recharts AreaChart), `type="stepAfter"` (снимок на конец дня, без сглаживания между днями). Порядок слоёв снизу вверх: Done → Blocked → In Review → In Progress → To Do → Backlog (классический CFD: «лесенка» Done от оси). В легенде и tooltip — только статусы с ненулевыми значениями в периоде.
+
+**Scope без sprint_id:** все задачи проекта; верхняя граница графика растёт при появлении задач (`created_at`). Скачок при старте активного спринта — нормально (planning); в seed задачи Спринта 3 распределены по `created_at` равномерно внутри 14 дней, чтобы избежать одного вертикального «столба».
 
 ##### WIP Limit (Лимит незавершённой работы)
 
@@ -645,12 +696,52 @@ defect_density = COUNT(defects WHERE created_at IN period) /
     "from": "2026-05-01",
     "to": "2026-06-14"
   },
+  "task_overview": {
+    "summary": {
+      "completed": 8,
+      "incomplete": 19,
+      "blocked": 1,
+      "total": 27
+    },
+    "incomplete_by_team": [
+      { "team_id": 1, "team_name": "Backend Team", "count": 11 },
+      { "team_id": 2, "team_name": "Frontend Team", "count": 8 }
+    ],
+    "by_status": [
+      { "status": "done", "count": 8 },
+      { "status": "todo", "count": 6 },
+      { "status": "in_progress", "count": 4 }
+    ],
+    "open_by_assignee": [
+      { "assignee_id": 3, "assignee_name": "Dmitry Volkov", "count": 5 },
+      { "assignee_id": null, "assignee_name": "Не назначен", "count": 1 }
+    ],
+    "completion_trend": [
+      { "date": "2026-05-26", "count": 2 },
+      { "date": "2026-06-02", "count": 4 }
+    ]
+  },
   "velocity": {
     "current": 34,
     "history": [
-      { "sprint_id": 3, "sprint_name": "Sprint 10", "value": 28 },
-      { "sprint_id": 4, "sprint_name": "Sprint 11", "value": 31 },
-      { "sprint_id": 5, "sprint_name": "Sprint 12", "value": 34 }
+      {
+        "sprint_id": 1,
+        "sprint_name": "Спринт 1",
+        "planned": 27,
+        "actual": 25,
+        "carry_over": 2,
+        "completed_pct": 92.6,
+        "avg_velocity": 25.0
+      },
+      {
+        "sprint_id": 3,
+        "sprint_name": "Спринт 3",
+        "planned": 54,
+        "actual": 34,
+        "carry_over": 20,
+        "completed_pct": 63.0,
+        "avg_velocity": 28.5
+      }
     ]
   },
   "backlog_health": {
@@ -755,22 +846,42 @@ defect_density = COUNT(defects WHERE created_at IN period) /
 
 #### 7.3.2 Dashboard (`/dashboard`)
 
+**Структура:** две секции — «Обзор задач» (операционный) и «Agile-метрики» (Scrum).
+
 **Компоненты:**
 
 1. **Filter bar** — dropdown Project (required), Team (optional), Sprint или Date range
-2. **KPI cards row** — Velocity, Backlog Health %, Throughput, Cycle Time avg, Defect Density
-3. **Charts grid:**
-   - Velocity — BarChart (Recharts)
-   - CFD — Stacked AreaChart
-   - Cycle Time — LineChart
-   - Throughput — LineChart
-   - WIP — Gauge/progress indicator
+2. **Секция «Обзор задач»:**
+   - KPI cards — Завершено, Незавершено, Заблокировано, Всего задач
+   - Bar chart — незавершённые по команде
+   - Donut chart — задачи по статусу
+   - Bar chart — активные задачи по исполнителю
+   - Line chart — завершение задач по неделям
+3. **Секция «Agile-метрики»:**
+   - KPI cards row — Velocity, Backlog Health %, Throughput, Cycle Time avg, Defect Density
+   - Charts grid:
+     - Velocity — ComposedChart: bars Committed / Completed / Carry Over + lines Planned, Avg Velocity, Completed % (dual Y-axis)
+     - Throughput & Cycletime — combined chart (bars + P75 lines)
+     - CFD — Stacked AreaChart
+     - WIP — Gauge/progress indicator
 4. **Export button** — открывает modal (Admin/Manager only)
 
 **States:**
 - Loading: skeleton placeholders для cards и charts
 - Empty: «Нет данных для выбранных фильтров»
 - Error: toast с сообщением API
+
+**Видимость графиков по фильтру:**
+
+| Блок | Всегда | Условие скрытия / empty |
+|------|--------|-------------------------|
+| Обзор задач (KPI + 4 chart) | нет | скрыт, если `task_overview.summary.total = 0` |
+| Agile KPI (5 cards) | да | значения могут быть 0 |
+| Velocity + Throughput/Cycle time | нет | empty, если в периоде нет спринтов (например, узкий date range вне спринтов) |
+| CFD | да | empty state, если нет дней в периоде |
+| WIP | да | показывается всегда (0/limit — валидное значение) |
+
+Строка **контекста фильтра** под filter bar: «Проект · Команда · Период». Фильтры синхронизируются с URL query params (UX-002).
 
 #### 7.3.3 Projects (`/projects`, `/projects/:id`)
 
@@ -1342,7 +1453,7 @@ Feature: Task Status Workflow
 - [ ] OpenAPI docs актуальны
 - [ ] Seed-скрипт создаёт demo-данные
 - [ ] README содержит инструкцию запуска
-- [ ] Dashboard отображает все 7 метрик на seed-данных
+- [ ] Dashboard отображает обзор задач и все 7 Agile-метрик на seed-данных
 - [ ] Нет critical/high bugs
 
 ---
@@ -1471,7 +1582,8 @@ npm run dev
 
 | Термин | Определение |
 |--------|-------------|
-| Velocity | Скорость команды — story points, завершённые за спринт |
+| Task Overview | Операционный снимок задач: summary KPI, breakdown по команде/статусу/исполнителю, тренд завершения |
+| Velocity | Скорость команды — committed vs completed SP по спринтам; carry over, avg velocity, completed % |
 | Backlog Health | Процент задач в backlog, готовых к работе |
 | Throughput | Количество завершённых задач за период |
 | Cycle Time | Время от начала работы до завершения |
@@ -1488,6 +1600,7 @@ npm run dev
 | Версия | Дата | Автор | Изменения |
 |--------|------|-------|-----------|
 | 1.0 | 14.06.2026 | — | Initial PRD |
+| 1.1 | 14.06.2026 | — | Task Overview на дашборде (FR-086); секции «Обзор задач» + «Agile-метрики» |
 
 ---
 

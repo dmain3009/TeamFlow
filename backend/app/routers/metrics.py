@@ -16,7 +16,9 @@ from app.metrics.common import tasks_query
 from app.metrics.cycle_time import calculate_cycle_time
 from app.metrics.defect_density import calculate_defect_density
 from app.metrics.filters import resolve_metrics_context
+from app.metrics.task_overview import calculate_task_overview
 from app.metrics.throughput import calculate_throughput
+from app.metrics.throughput_cycle_time import calculate_throughput_cycle_time
 from app.metrics.velocity import calculate_velocity
 from app.metrics.wip import calculate_wip
 from app.models.models import User
@@ -35,10 +37,12 @@ def _build_dashboard(db: Session, ctx) -> DashboardMetricsResponse:
             from_date=ctx.period_start,
             to_date=ctx.period_end,
         ),
+        task_overview=calculate_task_overview(db, ctx),
         velocity=calculate_velocity(db, ctx),
         backlog_health=calculate_backlog_health(db, ctx),
         throughput=calculate_throughput(db, ctx),
         cycle_time=calculate_cycle_time(db, ctx),
+        throughput_cycle_time=calculate_throughput_cycle_time(db, ctx),
         cfd=calculate_cfd(db, ctx),
         wip=calculate_wip(db, ctx),
         defect_density=calculate_defect_density(db, ctx),
@@ -62,6 +66,10 @@ def _flatten_metrics_for_csv(dashboard: DashboardMetricsResponse) -> list[dict[s
             }
         )
 
+    add("task_overview.completed", dashboard.task_overview.summary.completed, "tasks")
+    add("task_overview.incomplete", dashboard.task_overview.summary.incomplete, "tasks")
+    add("task_overview.blocked", dashboard.task_overview.summary.blocked, "tasks")
+    add("task_overview.total", dashboard.task_overview.summary.total, "tasks")
     add("velocity.current", dashboard.velocity.current, "story_points")
     add("backlog_health.percentage", dashboard.backlog_health.percentage, "percent")
     add("backlog_health.ready_tasks", dashboard.backlog_health.ready_tasks, "tasks")

@@ -7,17 +7,7 @@ from app.schemas.enums import TaskStatus
 
 
 def calculate_backlog_health(db: Session, ctx: MetricsContext) -> dict:
-    # Backlog health — снимок проекта/команды, не ограничивается sprint_id (PRD §6.9)
-    health_ctx = MetricsContext(
-        project_id=ctx.project_id,
-        team_id=ctx.team_id,
-        sprint_id=None,
-        period_start=ctx.period_start,
-        period_end=ctx.period_end,
-        team_ids=ctx.team_ids,
-        sprint=ctx.sprint,
-    )
-    base = tasks_query(db, health_ctx).filter(Task.status.in_([TaskStatus.backlog, TaskStatus.todo]))
+    base = tasks_query(db, ctx).filter(Task.status.in_([TaskStatus.backlog, TaskStatus.todo]))
 
     total_tasks = base.count()
     ready_tasks = base.filter(
@@ -26,7 +16,7 @@ def calculate_backlog_health(db: Session, ctx: MetricsContext) -> dict:
         Task.sprint_id.isnot(None),
     ).count()
 
-    percentage = round((ready_tasks / total_tasks) * 100, 1) if total_tasks else 0.0
+    percentage = round((ready_tasks / total_tasks) * 100, 1) if total_tasks else None
 
     return {
         "percentage": percentage,

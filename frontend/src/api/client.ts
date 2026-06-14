@@ -103,10 +103,20 @@ export interface DashboardMetrics {
   }
   velocity: {
     current: number
-    history: Array<{ sprint_id: number; sprint_name: string; value: number }>
+    history: Array<{
+      sprint_id: number
+      sprint_name: string
+      start_date: string
+      is_active: boolean
+      planned: number
+      actual: number
+      carry_over: number
+      completed_pct: number | null
+      avg_velocity: number
+    }>
   }
   backlog_health: {
-    percentage: number
+    percentage: number | null
     ready_tasks: number
     total_tasks: number
   }
@@ -117,6 +127,17 @@ export interface DashboardMetrics {
   cycle_time: {
     average_hours: number
     by_period: Array<{ date: string; hours: number }>
+  }
+  throughput_cycle_time: {
+    history: Array<{
+      sprint_id: number
+      sprint_name: string
+      start_date: string
+      is_active: boolean
+      throughput: number
+      p75_cycle_time_days: number | null
+      p75_cycle_time_rolling_4_days: number | null
+    }>
   }
   cfd: {
     dates: string[]
@@ -132,6 +153,18 @@ export interface DashboardMetrics {
     value: number | null
     defects_count: number
     story_points_done: number
+  }
+  task_overview: {
+    summary: {
+      completed: number
+      incomplete: number
+      blocked: number
+      total: number
+    }
+    incomplete_by_team: Array<{ team_id: number; team_name: string; count: number }>
+    by_status: Array<{ status: string; count: number }>
+    open_by_assignee: Array<{ assignee_id: number | null; assignee_name: string; count: number }>
+    completion_trend: Array<{ date: string; count: number }>
   }
   generated_at: string
 }

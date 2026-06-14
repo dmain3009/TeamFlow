@@ -41,9 +41,10 @@ export function useDashboardMetrics(filters: DashboardFilters | null): UseDashbo
 }
 
 export function isDashboardEmpty(data: DashboardMetrics): boolean {
+  const hasTasks = data.task_overview.summary.total > 0 || data.backlog_health.total_tasks > 0
   const hasVelocity = data.velocity.history.length > 0 || data.velocity.current > 0
-  const hasTasks = data.backlog_health.total_tasks > 0
   const hasThroughput = data.throughput.total > 0
+  const hasThroughputCycleTime = data.throughput_cycle_time.history.some((item) => item.throughput > 0)
   const hasCfd = data.cfd.dates.length > 0
-  return !hasVelocity && !hasTasks && !hasThroughput && !hasCfd
+  return !hasVelocity && !hasTasks && !hasThroughput && !hasThroughputCycleTime && !hasCfd
 }

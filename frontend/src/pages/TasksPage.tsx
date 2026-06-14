@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
 import { apiRequest } from '../api/client'
-import type { PaginatedResponse, Task, TaskStatus } from '../api/types'
+import type { PaginatedResponse, Task, TaskStatus, UserBrief } from '../api/types'
 import { TASK_STATUS_LABELS, TASK_TRANSITIONS } from '../api/types'
 import Button from '../components/common/Button'
 import Toast from '../components/common/Toast'
+import { useAuth } from '../context/AuthContext'
 import '../components/common/common.css'
+
+function canChangeTaskStatus(user: UserBrief | null, task: Task): boolean {
+  if (!user) return false
+  if (user.role === 'admin' || user.role === 'manager') return true
+  return task.assignee_id === user.id
+}
 
 const KANBAN_STATUSES: TaskStatus[] = [
   'backlog',
@@ -16,6 +23,7 @@ const KANBAN_STATUSES: TaskStatus[] = [
 ]
 
 export default function TasksPage() {
+  const { user } = useAuth()
   const [tasks, setTasks] = useState<Task[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -65,13 +73,15 @@ export default function TasksPage() {
                 .map((task) => (
                   <div key={task.id} className="kanban-card">
                     <p>{task.title}</p>
-                    <div className="kanban-actions">
-                      {TASK_TRANSITIONS[status].map((next) => (
-                        <Button key={next} onClick={() => changeStatus(task.id, next)}>
-                          → {TASK_STATUS_LABELS[next]}
-                        </Button>
-                      ))}
-                    </div>
+                    {canChangeTaskStatus(user, task) && (
+                      <div className="kanban-actions">
+                        {TASK_TRANSITIONS[status].map((next) => (
+                          <Button key={next} onClick={() => changeStatus(task.id, next)}>
+                            → {TASK_STATUS_LABELS[next]}
+                          </Button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
             </div>

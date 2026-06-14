@@ -9,11 +9,12 @@ export const STATUS_COLORS: Record<TaskStatus, string> = {
   done: '#10B981',
 }
 
+/** Bottom → top in stacked CFD (Done at base — classic Kanban / Azure DevOps). */
 export const CFD_STATUS_ORDER: TaskStatus[] = [
-  'backlog',
-  'todo',
-  'in_progress',
-  'in_review',
-  'blocked',
   'done',
+  'blocked',
+  'in_review',
+  'in_progress',
+  'todo',
+  'backlog',
 ]

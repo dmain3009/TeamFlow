@@ -286,7 +286,13 @@ class MetricsFiltersResponse(BaseModel):
 class VelocityHistoryItem(BaseModel):
     sprint_id: int
     sprint_name: str
-    value: int
+    start_date: date
+    is_active: bool
+    planned: int
+    actual: int
+    carry_over: int
+    completed_pct: float | None
+    avg_velocity: float
 
 
 class VelocityMetric(BaseModel):
@@ -295,7 +301,7 @@ class VelocityMetric(BaseModel):
 
 
 class BacklogHealthMetric(BaseModel):
-    percentage: float
+    percentage: float | None
     ready_tasks: int
     total_tasks: int
 
@@ -320,6 +326,20 @@ class CycleTimeMetric(BaseModel):
     by_period: list[CycleTimePeriodItem]
 
 
+class ThroughputCycleTimeHistoryItem(BaseModel):
+    sprint_id: int
+    sprint_name: str
+    start_date: date
+    is_active: bool
+    throughput: int
+    p75_cycle_time_days: float | None
+    p75_cycle_time_rolling_4_days: float | None
+
+
+class ThroughputCycleTimeMetric(BaseModel):
+    history: list[ThroughputCycleTimeHistoryItem]
+
+
 class CfdMetric(BaseModel):
     dates: list[str]
     series: dict[str, list[int]]
@@ -338,12 +358,51 @@ class DefectDensityMetric(BaseModel):
     story_points_done: int
 
 
+class TaskSummaryMetric(BaseModel):
+    completed: int
+    incomplete: int
+    blocked: int
+    total: int
+
+
+class TaskCountByTeamItem(BaseModel):
+    team_id: int
+    team_name: str
+    count: int
+
+
+class TaskCountByStatusItem(BaseModel):
+    status: TaskStatus
+    count: int
+
+
+class TaskCountByAssigneeItem(BaseModel):
+    assignee_id: int | None
+    assignee_name: str
+    count: int
+
+
+class TaskCompletionTrendItem(BaseModel):
+    date: str
+    count: int
+
+
+class TaskOverviewMetric(BaseModel):
+    summary: TaskSummaryMetric
+    incomplete_by_team: list[TaskCountByTeamItem]
+    by_status: list[TaskCountByStatusItem]
+    open_by_assignee: list[TaskCountByAssigneeItem]
+    completion_trend: list[TaskCompletionTrendItem]
+
+
 class DashboardMetricsResponse(BaseModel):
     filters: MetricsFiltersResponse
+    task_overview: TaskOverviewMetric
     velocity: VelocityMetric
     backlog_health: BacklogHealthMetric
     throughput: ThroughputMetric
     cycle_time: CycleTimeMetric
+    throughput_cycle_time: ThroughputCycleTimeMetric
     cfd: CfdMetric
     wip: WipMetric
     defect_density: DefectDensityMetric

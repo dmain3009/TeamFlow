@@ -56,6 +56,7 @@ alwaysApply: true
 - Пустые роутеры в `main.py` — норма до реализации этапа; при реализации — endpoints + тесты
 - `seed.py` — этап 4; до seed логин только через тестовых пользователей / Swagger
 - RBAC: 404 вместо 403 при отсутствии доступа к ресурсу (FR-RBAC-006) — для get, не для admin-action
+- Velocity chart: `carry_over = planned − actual`; линии avg/completed % считаются в `metrics/velocity.py`
 
 ## Памятки ≠ Журнал
 

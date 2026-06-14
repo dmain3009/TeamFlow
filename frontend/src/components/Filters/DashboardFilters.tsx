@@ -98,7 +98,14 @@ export default function DashboardFilters({
         <select
           value={state.mode}
           disabled={state.project_id == null}
-          onChange={(e) => update({ mode: e.target.value as FilterMode })}
+          onChange={(e) => {
+            const mode = e.target.value as FilterMode
+            update(
+              mode === 'sprint'
+                ? { mode, from: '', to: '' }
+                : { mode, sprint_id: null },
+            )
+          }}
         >
           <option value="sprint">Спринт</option>
           <option value="date_range">Диапазон дат</option>

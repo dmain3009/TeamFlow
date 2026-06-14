@@ -23,11 +23,13 @@ def calculate_cfd(db: Session, ctx: MetricsContext) -> dict:
     for day in iter_period_dates(ctx):
         cutoff = end_of_day(day)
         for status in CFD_STATUSES:
-            count = sum(
-                1
-                for task in tasks
-                if task_status_at(task, cutoff, task.status_history) == status
-            )
+            count = 0
+            for task in tasks:
+                status_at = task_status_at(task, cutoff, task.status_history)
+                if status_at is None:
+                    continue
+                if status_at == status:
+                    count += 1
             series[status.value].append(count)
 
     return {"dates": dates, "series": series}

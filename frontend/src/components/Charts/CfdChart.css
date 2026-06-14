@@ -1,0 +1,41 @@
+.cfd-chart .recharts-legend-item-text {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.cfd-chart .recharts-legend-wrapper {
+  font-size: 12px;
+}
+
+.cfd-tooltip {
+  background: var(--surface-elevated, #1e293b);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text);
+}
+
+.cfd-tooltip__date {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.cfd-tooltip__total {
+  margin-bottom: 6px;
+  color: var(--text-muted);
+}
+
+.cfd-tooltip__row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cfd-tooltip__swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
