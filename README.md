@@ -34,7 +34,9 @@ npm --version
 
 ---
 
-## Quick Start (Windows / PowerShell)
+## Quick Start (Windows)
+
+> **Без Activate.ps1:** скрипты `.cmd` работают в PowerShell и cmd и не зависят от политики выполнения PowerShell.
 
 ### 1. Клонирование
 
@@ -43,33 +45,32 @@ git clone https://github.com/dmain3009/TeamFlow.git
 cd TeamFlow
 ```
 
-### 2. Backend
+### 2. Первичная настройка (один раз)
 
-```powershell
-cd backend
-python -m venv venv
-.\venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-Copy-Item .env.example .env
-python seed.py
-uvicorn app.main:app --reload --port 8000
+Из корня проекта:
+
+```cmd
+setup.cmd
+```
+
+Создаёт venv, ставит зависимости backend и frontend, `.env`, seed-данные.
+
+### 3. Запуск (два терминала)
+
+Из корня `TeamFlow`:
+
+```cmd
+dev-backend.cmd
+```
+
+```cmd
+dev-frontend.cmd
 ```
 
 - API: http://localhost:8000  
 - Swagger UI: http://localhost:8000/docs  
-- Health: http://localhost:8000/api/health → `{"status":"ok"}`
-
-### 3. Frontend (отдельный терминал)
-
-```powershell
-cd frontend
-npm install
-npm.cmd run dev
-```
-
-Приложение: http://localhost:5173 (Vite proxy `/api` → backend :8000)
-
-> Если PowerShell блокирует `npm`, используйте `npm.cmd run dev`.
+- Health: http://localhost:8000/api/health → `{"status":"ok"}`  
+- UI: http://localhost:5173 (Vite proxy `/api` → backend :8000)
 
 ---
 
@@ -106,12 +107,15 @@ npm.cmd run dev
 
 ## Running Tests
 
-```powershell
+```cmd
+test.cmd
+```
+
+С coverage:
+
+```cmd
 cd backend
-.\venv\Scripts\Activate.ps1
-python -c "from app.main import app; print('import OK')"
-pytest tests/ -v
-pytest tests/ --cov=app.auth --cov=app.metrics --cov-report=term-missing
+venv\Scripts\python.exe -m pytest tests/ --cov=app.auth --cov=app.metrics --cov-report=term-missing
 ```
 
 Ожидаемый результат: **11 passed**, coverage auth + metrics ≥ 80%.
@@ -120,10 +124,9 @@ pytest tests/ --cov=app.auth --cov=app.metrics --cov-report=term-missing
 
 ## Seed-данные
 
-```powershell
+```cmd
 cd backend
-.\venv\Scripts\Activate.ps1
-python seed.py
+venv\Scripts\python.exe seed.py
 ```
 
 Создаёт: 8 пользователей, 2 проекта, 3 команды, 5 спринтов, 37 задач, 7 дефектов.  
@@ -149,6 +152,10 @@ Sprint 12 (id=3): active, 27 задач, 8 done, **34 SP**.
 
 ```
 TeamFlow/
+├── dev-backend.cmd    # uvicorn :8000 (без Activate.ps1)
+├── dev-frontend.cmd   # npm run dev
+├── setup.cmd          # venv + deps + seed
+├── test.cmd           # pytest
 ├── backend/
 │   ├── app/           # FastAPI: models, routers, metrics, services
 │   ├── tests/         # pytest
