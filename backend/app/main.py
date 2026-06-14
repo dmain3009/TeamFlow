@@ -5,9 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
 from app.database import init_db
-from app.routers import auth, defects, metrics, sprints, tasks, teams, users
-
-# projects — подключается на этапе 3 (нужны CRUD-схемы проектов)
+from app.routers import auth, defects, metrics, projects, sprints, tasks, teams, users
 
 
 @asynccontextmanager
@@ -33,6 +31,7 @@ app.add_middleware(
 
 app.include_router(auth.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
+app.include_router(projects.router, prefix="/api")
 app.include_router(teams.router, prefix="/api")
 app.include_router(sprints.router, prefix="/api")
 app.include_router(tasks.router, prefix="/api")

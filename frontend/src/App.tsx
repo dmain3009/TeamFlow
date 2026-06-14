@@ -6,6 +6,7 @@ import DashboardPage from './pages/DashboardPage'
 import LoginPage from './pages/LoginPage'
 import ProjectsPage from './pages/ProjectsPage'
 import SprintsPage from './pages/SprintsPage'
+import TeamsPage from './pages/TeamsPage'
 import TasksPage from './pages/TasksPage'
 import UsersPage from './pages/UsersPage'
 
@@ -18,6 +19,20 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />
+  }
+
+  return children
+}
+
+function AdminRoute({ children }: { children: ReactNode }) {
+  const { user, isLoading } = useAuth()
+
+  if (isLoading) {
+    return <main style={{ padding: '2rem' }}>Загрузка…</main>
+  }
+
+  if (user?.role !== 'admin') {
+    return <Navigate to="/dashboard" replace />
   }
 
   return children
@@ -57,9 +72,10 @@ function AppRoutes() {
       >
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
+        <Route path="/teams" element={<TeamsPage />} />
         <Route path="/tasks" element={<TasksPage />} />
         <Route path="/sprints" element={<SprintsPage />} />
-        <Route path="/users" element={<UsersPage />} />
+        <Route path="/users" element={<AdminRoute><UsersPage /></AdminRoute>} />
       </Route>
       <Route path="/" element={<Navigate to="/dashboard" replace />} />
       <Route path="*" element={<Navigate to="/dashboard" replace />} />

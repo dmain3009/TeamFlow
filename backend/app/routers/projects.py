@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models.models import Project, ProjectMember, User
-from app.schemas.enums import ProjectStatus, UserRole
+from app.schemas.enums import ProjectMemberRole, ProjectStatus, UserRole
 from app.schemas.schemas import (
     PaginatedResponse,
     ProjectCreate,
@@ -29,7 +29,7 @@ def paginate(query, page: int, page_size: int):
     return items, total, pages
 
 
-@router.get("", response_model=PaginatedResponse)
+@router.get("", response_model=PaginatedResponse[ProjectResponse])
 def list_projects(
     db: Annotated[Session, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
@@ -42,7 +42,7 @@ def list_projects(
     if status_filter:
         query = query.filter(Project.status == status_filter)
     items, total, pages = paginate(query, page, page_size)
-    return PaginatedResponse(
+    return PaginatedResponse[ProjectResponse](
         items=[ProjectResponse.model_validate(p) for p in items],
         total=total,
         page=page,
@@ -71,7 +71,7 @@ def create_project(
             ProjectMember(
                 project_id=project.id,
                 user_id=current_user.id,
-                role="manager",
+                role=ProjectMemberRole.manager,
             )
         )
     db.commit()

@@ -1,7 +1,15 @@
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Query, Session
 
 from app.models.models import Project, ProjectMember, Task, Team, User
 from app.schemas.enums import ProjectMemberRole, UserRole
+
+
+def _accessible_project_ids(db: Session, user: User) -> list[int]:
+    return [
+        row[0]
+        for row in db.query(ProjectMember.project_id).filter(ProjectMember.user_id == user.id).all()
+    ]
 
 
 def user_has_project_access(db: Session, user: User, project_id: int) -> bool:
@@ -68,9 +76,51 @@ def filter_projects_query(db: Session, user: User, query: Query) -> Query:
     if user.role == UserRole.admin:
         return query
 
-    project_ids = (
-        db.query(ProjectMember.project_id)
-        .filter(ProjectMember.user_id == user.id)
-        .subquery()
-    )
+    project_ids = _accessible_project_ids(db, user)
+    if not project_ids:
+        return query.filter(Project.id == -1)
     return query.filter(Project.id.in_(project_ids))
+
+
+def filter_teams_query(db: Session, user: User, query: Query) -> Query:
+    if user.role == UserRole.admin:
+        return query
+
+    project_ids = _accessible_project_ids(db, user)
+    if not project_ids:
+        return query.filter(Team.id == -1)
+    return query.filter(Team.project_id.in_(project_ids))
+
+
+def filter_sprints_query(db: Session, user: User, query) -> Query:
+    from app.models.models import Sprint
+
+    if user.role == UserRole.admin:
+        return query
+
+    project_ids = _accessible_project_ids(db, user)
+    if not project_ids:
+        return query.filter(Sprint.id == -1)
+    return query.filter(Sprint.project_id.in_(project_ids))
+
+
+def filter_tasks_query(db: Session, user: User, query: Query) -> Query:
+    if user.role == UserRole.admin:
+        return query
+
+    project_ids = _accessible_project_ids(db, user)
+    team_ids_subq = select(Team.id).where(Team.project_id.in_(project_ids)) if project_ids else select(Team.id).where(False)
+
+    return query.filter(
+        or_(
+            Task.assignee_id == user.id,
+            Task.team_id.in_(team_ids_subq),
+        )
+    )
+
+
+def user_can_manage_team(db: Session, user: User, team_id: int) -> bool:
+    team = db.get(Team, team_id)
+    if team is None:
+        return False
+    return user_can_manage_project(db, user, team.project_id)

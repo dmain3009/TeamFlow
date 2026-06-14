@@ -2,8 +2,8 @@
 
 Веб-приложение для оценки эффективности проектных команд на основе Scrum-практик: управление проектами, командами, задачами и аналитический дашборд Agile-метрик.
 
-**Статус:** этап 1 не начат.  
-**План разработки:** [docs/BACKLOG.md](docs/BACKLOG.md) — единственный документ по этапам  
+**Статус:** MVP (этапы 1–6 реализованы, этап 7 — финализация).  
+**План разработки:** [docs/BACKLOG.md](docs/BACKLOG.md)  
 **Спецификация:** [docs/PRD.md](docs/PRD.md)
 
 ---
@@ -14,22 +14,17 @@
 |------|------------|
 | База данных | SQLite 3 |
 | Backend | Python 3.11+, FastAPI, SQLAlchemy 2.x, Pydantic v2 |
-| Авторизация | JWT (`python-jose`), bcrypt (`passlib`) |
-| Frontend | React, TypeScript, Vite |
-| Графики | Recharts |
-| Тестирование | pytest (backend) |
+| Авторизация | JWT (`python-jose`), bcrypt |
+| Frontend | React, TypeScript, Vite, Recharts |
+| Тестирование | pytest, pytest-cov |
 
 ---
 
 ## Prerequisites
 
 - **Python 3.11+**
-- **Node.js 18+** (вместе с npm)
+- **Node.js 18+** (npm)
 - **Git** (опционально)
-
-SQLite устанавливается отдельно не требуется — входит в состав Python.
-
-Проверка:
 
 ```powershell
 python --version
@@ -56,90 +51,56 @@ python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env
-# TODO (этап 4 backlog): python seed.py
+python seed.py
 uvicorn app.main:app --reload --port 8000
 ```
 
-API: http://localhost:8000  
-Swagger UI: http://localhost:8000/docs
+- API: http://localhost:8000  
+- Swagger UI: http://localhost:8000/docs  
+- Health: http://localhost:8000/api/health → `{"status":"ok"}`
 
 ### 3. Frontend (отдельный терминал)
 
 ```powershell
 cd frontend
 npm install
-npm run dev
+npm.cmd run dev
 ```
 
-Приложение: http://localhost:5173
+Приложение: http://localhost:5173 (Vite proxy `/api` → backend :8000)
+
+> Если PowerShell блокирует `npm`, используйте `npm.cmd run dev`.
 
 ---
 
 ## Demo Credentials
 
-> Данные будут доступны после реализации `seed.py` (этап 4 backlog).  
-> Источник: PRD раздел 11.1.
+После `python seed.py` (PRD §11.1):
 
-| Email | Password | Role | Full Name |
-|-------|----------|------|-----------|
-| admin@teamflow.local | admin123 | admin | Алексей Админов |
-| marina@teamflow.local | manager123 | manager | Марина Петрова |
-| ivan@teamflow.local | manager123 | manager | Иван Сидоров |
-| dmitry@teamflow.local | member123 | member | Дмитрий Козлов |
-| anna@teamflow.local | member123 | member | Анна Смирнова |
-| sergey@teamflow.local | member123 | member | Сергей Волков |
-| elena@teamflow.local | member123 | member | Елена Новикова |
-| pavel@teamflow.local | member123 | member | Павел Морозов |
-
----
-
-## Структура проекта
-
-```
-TeamFlow/
-├── backend/
-│   ├── app/
-│   │   ├── main.py
-│   │   ├── config.py
-│   │   ├── database.py
-│   │   ├── auth.py
-│   │   ├── dependencies.py
-│   │   ├── models/
-│   │   ├── schemas/
-│   │   ├── routers/
-│   │   ├── services/
-│   │   └── metrics/
-│   ├── tests/
-│   ├── requirements.txt
-│   ├── seed.py          # TODO: этап 4
-│   └── .env.example
-├── frontend/
-│   ├── src/
-│   │   ├── api/
-│   │   ├── context/
-│   │   ├── pages/
-│   │   ├── components/
-│   │   └── hooks/
-│   ├── package.json
-│   └── vite.config.ts
-├── docs/
-│   ├── BACKLOG.md       # план разработки (этапы, прогресс, журнал)
-│   └── PRD.md           # техническая спецификация
-├── .cursor/rules/       # протокол для AI-агента
-└── README.md
-```
-
-Полная структура — PRD раздел 9.2.
+| Email | Password | Role |
+|-------|----------|------|
+| admin@teamflow.local | admin123 | admin |
+| marina@teamflow.local | manager123 | manager |
+| ivan@teamflow.local | manager123 | manager |
+| dmitry@teamflow.local | member123 | member |
+| anna@teamflow.local | member123 | member |
+| sergey@teamflow.local | member123 | member |
+| elena@teamflow.local | member123 | member |
+| pavel@teamflow.local | member123 | member |
 
 ---
 
-## API Documentation
+## Demo Scenario (PRD §11.6)
 
-После запуска backend:
+1. Login **admin@teamflow.local** → Dashboard всех проектов  
+2. Фильтр: Project = **TeamFlow Platform**, Sprint = **Sprint 12**  
+3. Проверка: Velocity = **34 SP**, Backlog Health ≈ **85%**  
+4. Login **dmitry@teamflow.local** → Tasks (свои задачи)  
+5. Смена статуса Todo → In Progress на своей задаче  
+6. Login **marina@teamflow.local** → Export CSV на Dashboard  
+7. Login **dmitry@teamflow.local** → кнопки Export нет  
 
-- **Swagger UI:** http://localhost:8000/docs
-- **ReDoc:** http://localhost:8000/redoc
-- **Health-check:** http://localhost:8000/api/health → `{"status":"ok"}`
+Фиксированные id после seed: project **1**, sprint **3** (Sprint 12), team **1** (Backend Team).
 
 ---
 
@@ -148,35 +109,57 @@ TeamFlow/
 ```powershell
 cd backend
 .\venv\Scripts\Activate.ps1
-pytest
+python -c "from app.main import app; print('import OK')"
+pytest tests/ -v
+pytest tests/ --cov=app.auth --cov=app.metrics --cov-report=term-missing
 ```
 
-> Тесты пока помечены `@pytest.mark.skip` — будут реализованы по этапам backlog.
-
----
-
-## Environment Variables
-
-Скопируйте `backend/.env.example` в `backend/.env`:
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DATABASE_URL` | `sqlite:///./teamflow.db` | Строка подключения SQLite |
-| `SECRET_KEY` | *(dev default в config.py)* | Ключ подписи JWT (обязателен в prod) |
-| `ACCESS_TOKEN_EXPIRE_HOURS` | `24` | TTL JWT в часах |
-| `CORS_ORIGINS` | `http://localhost:5173` | Разрешённые origins (через запятую) |
-| `DEBUG` | `true` | Режим отладки FastAPI |
+Ожидаемый результат: **11 passed**, coverage auth + metrics ≥ 80%.
 
 ---
 
 ## Seed-данные
 
-> **TODO (этап 4 backlog):** скрипт `backend/seed.py` создаст пользователей, проекты, спринты, задачи и дефекты по PRD раздел 11.
-
 ```powershell
 cd backend
 .\venv\Scripts\Activate.ps1
 python seed.py
+```
+
+Создаёт: 8 пользователей, 2 проекта, 3 команды, 5 спринтов, 37 задач, 7 дефектов.  
+Sprint 12 (id=3): active, 27 задач, 8 done, **34 SP**.
+
+---
+
+## Environment Variables
+
+`backend/.env` (из `.env.example`):
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `DATABASE_URL` | `sqlite:///./teamflow.db` | SQLite connection |
+| `SECRET_KEY` | dev default | JWT signing key |
+| `ACCESS_TOKEN_EXPIRE_HOURS` | `24` | JWT TTL |
+| `CORS_ORIGINS` | `http://localhost:5173` | CORS (через запятую) |
+| `DEBUG` | `true` | FastAPI debug |
+
+---
+
+## Структура проекта
+
+```
+TeamFlow/
+├── backend/
+│   ├── app/           # FastAPI: models, routers, metrics, services
+│   ├── tests/         # pytest
+│   ├── seed.py        # demo-данные
+│   └── requirements.txt
+├── frontend/
+│   └── src/           # React pages, charts, hooks
+├── docs/
+│   ├── BACKLOG.md     # план и журнал
+│   └── PRD.md         # спецификация
+└── README.md
 ```
 
 ---

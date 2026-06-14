@@ -1,8 +1,84 @@
+import { useCallback, useEffect, useState } from 'react'
+import { apiRequest } from '../api/client'
+import type { PaginatedResponse, Task, TaskStatus } from '../api/types'
+import { TASK_STATUS_LABELS, TASK_TRANSITIONS } from '../api/types'
+import Button from '../components/common/Button'
+import Toast from '../components/common/Toast'
+import '../components/common/common.css'
+
+const KANBAN_STATUSES: TaskStatus[] = [
+  'backlog',
+  'todo',
+  'in_progress',
+  'in_review',
+  'blocked',
+  'done',
+]
+
 export default function TasksPage() {
+  const [tasks, setTasks] = useState<Task[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const data = await apiRequest<PaginatedResponse<Task>>('/tasks?page_size=100')
+      setTasks(data.items)
+      setError(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Ошибка загрузки')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    load()
+  }, [load])
+
+  async function changeStatus(taskId: number, status: TaskStatus) {
+    try {
+      await apiRequest(`/tasks/${taskId}/status`, {
+        method: 'PATCH',
+        body: { status },
+      })
+      await load()
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Ошибка смены статуса')
+    }
+  }
+
   return (
     <div>
-      <h1>Задачи</h1>
-      <p>Управление задачами — в разработке (этап 3 backlog).</p>
+      <div className="page-header">
+        <h1>Задачи</h1>
+      </div>
+      {loading && <p>Загрузка…</p>}
+      {!loading && (
+        <div className="kanban">
+          {KANBAN_STATUSES.map((status) => (
+            <div key={status} className="kanban-column">
+              <h3>{TASK_STATUS_LABELS[status]}</h3>
+              {tasks
+                .filter((t) => t.status === status)
+                .map((task) => (
+                  <div key={task.id} className="kanban-card">
+                    <p>{task.title}</p>
+                    <div className="kanban-actions">
+                      {TASK_TRANSITIONS[status].map((next) => (
+                        <Button key={next} onClick={() => changeStatus(task.id, next)}>
+                          → {TASK_STATUS_LABELS[next]}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+            </div>
+          ))}
+        </div>
+      )}
+      <Toast message={error} />
     </div>
   )
 }

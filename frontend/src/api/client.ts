@@ -84,3 +84,96 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 }
 
 export { API_BASE }
+
+export interface DashboardFilters {
+  project_id: number
+  team_id?: number
+  sprint_id?: number
+  from?: string
+  to?: string
+}
+
+export interface DashboardMetrics {
+  filters: {
+    project_id: number
+    team_id: number | null
+    sprint_id: number | null
+    from: string | null
+    to: string | null
+  }
+  velocity: {
+    current: number
+    history: Array<{ sprint_id: number; sprint_name: string; value: number }>
+  }
+  backlog_health: {
+    percentage: number
+    ready_tasks: number
+    total_tasks: number
+  }
+  throughput: {
+    total: number
+    by_period: Array<{ date: string; count: number }>
+  }
+  cycle_time: {
+    average_hours: number
+    by_period: Array<{ date: string; hours: number }>
+  }
+  cfd: {
+    dates: string[]
+    series: Record<string, number[]>
+  }
+  wip: {
+    current: number
+    limit: number | null
+    utilization_percent: number
+    is_breached: boolean
+  }
+  defect_density: {
+    value: number | null
+    defects_count: number
+    story_points_done: number
+  }
+  generated_at: string
+}
+
+function buildMetricsQuery(filters: DashboardFilters): string {
+  const params = new URLSearchParams()
+  params.set('project_id', String(filters.project_id))
+  if (filters.team_id != null) params.set('team_id', String(filters.team_id))
+  if (filters.sprint_id != null) params.set('sprint_id', String(filters.sprint_id))
+  if (filters.from) params.set('from', filters.from)
+  if (filters.to) params.set('to', filters.to)
+  return params.toString()
+}
+
+export function getDashboard(filters: DashboardFilters): Promise<DashboardMetrics> {
+  return apiRequest<DashboardMetrics>(`/metrics/dashboard?${buildMetricsQuery(filters)}`)
+}
+
+export async function exportMetrics(
+  format: 'csv' | 'json',
+  filters: DashboardFilters,
+  includeTasks = false,
+): Promise<Blob> {
+  const params = new URLSearchParams(buildMetricsQuery(filters))
+  params.set('format', format)
+  if (includeTasks) params.set('include_tasks', 'true')
+
+  const token = getStoredToken()
+  const response = await fetch(`${API_BASE}/metrics/export?${params.toString()}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  })
+
+  if (!response.ok) {
+    let detail = response.statusText
+    try {
+      const data = await response.json()
+      if (typeof data.detail === 'string') detail = data.detail
+    } catch {
+      // ignore
+    }
+    throw new ApiError(response.status, detail)
+  }
+
+  return response.blob()
+}
